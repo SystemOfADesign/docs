@@ -1,6 +1,6 @@
-# Pushing OpenAI Codex CLI to an Artifactory npm mirror
+# Pushing OpenAI Codex CLI to a private npm mirror
 
-Recipe for hand-publishing `@openai/codex` into a JFrog Artifactory **npm local** repo so air-gapped machines (no direct npm access) can `pnpm add -g @openai/codex`.
+Recipe for hand-publishing `@openai/codex` into a private npm registry (Artifactory npm-local shown; any registry that builds packuments from uploaded tarballs works) so air-gapped machines (no direct npm access) can `pnpm add -g @openai/codex`.
 
 Last verified: 2026-12-16 against `@openai/codex@0.178.0` (published 2026-12-15).
 
@@ -75,9 +75,9 @@ Step 3 is the escape hatch if alias resolution misbehaves on the mirror. See Tra
 Env used below:
 
 ```bash
-export JFROG_URL="https://<artifactory-host>/artifactory"
+export REG_URL="https://<registry-host>/artifactory"
 export NPM_REPO="<npm-local-repo-key>"
-export JFTOK="<access token>"           # read from a mode-600 file, never inline
+export REG_TOKEN="<access token>"           # read from a mode-600 file, never inline
 export VER="0.178.0"
 export PLATFORMS="darwin-arm64 linux-x64"   # push only what you need
 ```
@@ -127,9 +127,9 @@ All tarballs go under the **same** package path:
 ```bash
 for f in codex-$VER*.tgz; do
   curl -sf --retry 3 --max-time 1800 \
-    -H "Authorization: Bearer $JFTOK" \
+    -H "Authorization: Bearer $REG_TOKEN" \
     -T "$f" \
-    "$JFROG_URL/$NPM_REPO/@openai/codex/-/$f" && echo "uploaded $f"
+    "$REG_URL/$NPM_REPO/@openai/codex/-/$f" && echo "uploaded $f"
 done
 ```
 
@@ -138,8 +138,8 @@ Order does not matter. Push the stub `codex-$VER.tgz` and every platform tarball
 ### 4. Confirm the packument on the mirror
 
 ```bash
-curl -sf -H "Authorization: Bearer $JFTOK" \
-  "$JFROG_URL/api/npm/$NPM_REPO/@openai/codex" \
+curl -sf -H "Authorization: Bearer $REG_TOKEN" \
+  "$REG_URL/api/npm/$NPM_REPO/@openai/codex" \
   | python3 -c '
 import json,sys,os; d=json.load(sys.stdin); ver=os.environ["VER"]
 print("latest:", d["dist-tags"].get("latest"))
@@ -153,7 +153,7 @@ Expected: `latest` == `$VER`, and the versions list contains `$VER` plus `$VER-<
 On a machine that uses the mirror (or locally with `--registry`):
 
 ```bash
-pnpm add -g @openai/codex@$VER --registry "$JFROG_URL/api/npm/$NPM_REPO/"
+pnpm add -g @openai/codex@$VER --registry "$REG_URL/api/npm/$NPM_REPO/"
 codex --version          # expect: codex-cli 0.178.0
 ```
 
@@ -192,16 +192,16 @@ for s in "" $(for p in $PLATFORMS; do echo "-$p"; done); do
 done
 # verify sha512 (step 2), then:
 for f in codex-$VER*.tgz; do
-  curl -sf --retry 3 --max-time 1800 -H "Authorization: Bearer $JFTOK" \
-    -T "$f" "$JFROG_URL/$NPM_REPO/@openai/codex/-/$f"
+  curl -sf --retry 3 --max-time 1800 -H "Authorization: Bearer $REG_TOKEN" \
+    -T "$f" "$REG_URL/$NPM_REPO/@openai/codex/-/$f"
 done
-curl -sf -H "Authorization: Bearer $JFTOK" "$JFROG_URL/api/npm/$NPM_REPO/@openai/codex" \
+curl -sf -H "Authorization: Bearer $REG_TOKEN" "$REG_URL/api/npm/$NPM_REPO/@openai/codex" \
   | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["dist-tags"]["latest"], sorted(d["versions"])[-8:])'
-pnpm add -g @openai/codex@$VER --registry "$JFROG_URL/api/npm/$NPM_REPO/" && codex --version
+pnpm add -g @openai/codex@$VER --registry "$REG_URL/api/npm/$NPM_REPO/" && codex --version
 ```
 
 ## References
 
 - npm: https://www.npmjs.com/package/@openai/codex
 - Source for the shim and release layout: https://github.com/openai/codex/tree/main/codex-cli
-- JFrog npm local repos: https://jfrog.com/help/r/jfrog-artifactory-documentation/npm-registry
+- Artifactory npm registry docs: https://jfrog.com/help/r/jfrog-artifactory-documentation/npm-registry
