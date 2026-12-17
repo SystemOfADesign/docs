@@ -157,11 +157,12 @@ pnpm add -g @openai/codex@$VER --registry "$JFROG_URL/api/npm/$NPM_REPO/"
 codex --version          # expect: codex-cli 0.178.0
 ```
 
-Also confirm the tarball itself was fetched, not just the metadata:
+Also confirm the platform version was fetched and resolves from the stub, not just the metadata:
 
 ```bash
-pnpm store path
-ls "$(pnpm store path)"/../ 2>/dev/null | head   # or check pnpm's --reporter=ndjson output
+cd "$(pnpm root -g)/@openai/codex"
+node -e 'console.log(require.resolve("@openai/codex-darwin-arm64/package.json"))'
+ls "$(dirname "$(node -e 'console.log(require.resolve("@openai/codex-darwin-arm64/package.json"))')")/vendor/aarch64-apple-darwin/bin/codex"
 ```
 
 Metadata-only presence is not "available". Only `codex --version` running the native binary counts.
